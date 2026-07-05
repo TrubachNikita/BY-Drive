@@ -1,0 +1,394 @@
+﻿@model CarsharingWeb.ViewModels.AdminDashboardViewModel
+@{
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <title>BY-Drive Control</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body {
+            background: #0f172a;
+            color: #e2e8f0;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .sidebar {
+            background: #1e293b;
+            height: 100vh;
+            position: fixed;
+            width: 250px;
+            border-right: 1px solid #334155;
+            z-index: 1000;
+        }
+
+        .content {
+            margin-left: 250px;
+            padding: 40px;
+        }
+
+        .card-custom {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .nav-link {
+            color: #94a3b8;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            text-align: left;
+            transition: 0.3s;
+        }
+
+            .nav-link.active {
+                background: #38bdf8 !important;
+                color: #ffad61 !important;
+                font-weight: bold;
+            }
+
+        .table {
+            color: #e2e8f0;
+            border-color: #334155;
+        }
+
+        /* Стили для карты в админке */
+        #adminMap {
+            height: 450px;
+            width: 100%;
+            border-radius: 20px;
+            margin-bottom: 20px;
+            border: 2px solid #334155;
+            z-index: 1;
+        }
+
+        .status-badge {
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .progress {
+            background: #0f172a;
+            border-radius: 10px;
+            height: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar p-4">
+        <h3 class="text-info fw-bold mb-5"><i class="fas fa-microchip"></i> BY-ADMIN</h3>
+        <div class="nav flex-column nav-pills" id="v-pills-tab" role="tablist">
+            <button class="nav-link active w-100" data-bs-toggle="pill" data-bs-target="#tab-users">
+                <i class="fas fa-user-check me-2"></i> Верификация (@Model.Users.Count(u => !u.IsVerified))
+            </button>
+            <button class="nav-link w-100" data-bs-toggle="pill" data-bs-target="#tab-fleet">
+                <i class="fas fa-car me-2"></i> Управление парком
+            </button>
+            <button class="nav-link w-100" data-bs-toggle="pill" data-bs-target="#tab-promo">
+                <i class="fas fa-ticket-alt me-2"></i> Промокоды
+            </button>
+            <button class="nav-link w-100" data-bs-toggle="pill" data-bs-target="#tab-stats">
+                <i class="fas fa-history me-2"></i> История и Фото
+            </button>
+            <hr>
+            <a href="/" class="nav-link w-100 text-decoration-none"><i class="fas fa-external-link-alt me-2"></i> На карту</a>
+        </div>
+    </div>
+
+    <div class="content">
+        <div class="tab-content">
+
+            <!-- Вкладка 1: ВЕРИФИКАЦИЯ -->
+            <div class="tab-pane fade show active" id="tab-users">
+                <h2 class="mb-4">Очередь на верификацию</h2>
+                <div class="row g-3">
+                    @foreach (var u in Model.Users.Where(x => !x.IsVerified))
+                    {
+                        <div class="col-md-6">
+                            <div class="card-custom">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h5 class="mb-1">@u.FullName</h5>
+                                        <small class="text-info">@u.Email</small><br>
+                                        <small class="text-muted">ВУ: @u.DriverLicense</small>
+                                    </div>
+                                    <form asp-action="ApproveUser" method="post">
+                                        <input type="hidden" name="userId" value="@u.Id" />
+                                        <button class="btn btn-success btn-sm px-4">ПОДТВЕРДИТЬ</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    @if (!Model.Users.Any(x => !x.IsVerified))
+                    {
+                        <p class="text-muted">Новых заявок нет.</p>
+                    }
+                </div>
+            </div>
+
+            <!-- Вкладка 2: УПРАВЛЕНИЕ ФЛОТОМ (С КАРТОЙ) -->
+            <div class="tab-pane fade" id="tab-fleet">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2 class="m-0">Управление автомобилями</h2>
+                    <div class="text-info small"><i class="fas fa-info-circle"></i> Кликните по карте, чтобы добавить авто</div>
+                </div>
+
+                <!-- КАРТА ДЛЯ ДОБАВЛЕНИЯ -->
+                <div id="adminMap"></div>
+
+                <div class="card-custom">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr>
+                                <th>Автомобиль</th>
+                                <th>Статус</th>
+                                <th>Топливо</th>
+                                <th>Тариф (BYN/мин)</th> <!-- Новая колонка -->
+                                <th>Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var car in Model.Cars)
+                            {
+                                // 1. Выносим логику в переменные, чтобы избежать конфликта кавычек в HTML
+                                var statusClass = car.Status == "free" ? "bg-success text-dark" : "bg-secondary";
+                                var fuelClass = car.FuelLevel < 25 ? "bg-danger" : "bg-info";
+                                var tariffVal = car.TariffPerMin.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+
+                                <tr>
+                                    <td>
+                                        <b>@car.Model</b><br />
+                                        <small class="text-muted">@car.LicensePlate</small>
+                                    </td>
+                                    <td>
+                                        <!-- Используем чистую переменную без лишних кавычек -->
+                                        <span class="status-badge @statusClass">
+                                            @car.Status.ToUpper()
+                                        </span>
+                                    </td>
+                                    <td style="width: 150px;">
+                                        <div class="progress mb-1">
+                                            <!-- Используем чистую переменную -->
+                                            <div class="progress-bar @fuelClass" style="width: @car.FuelLevel%"></div>
+                                        </div>
+                                        <small>@car.FuelLevel%</small>
+                                    </td>
+
+                                    <!-- ФУНКЦИОНАЛ: Изменение тарифов прямо из таблицы автомобилей -->
+                                    <td style="width: 160px;">
+                                        <form asp-action="UpdateTariff" method="post" class="d-flex gap-1 align-items-center">
+                                            <input type="hidden" name="carId" value="@car.Id" />
+                                            <input name="tariff" type="number" step="0.01" class="form-control bg-dark text-white border-secondary py-1 px-2" style="width: 80px;" value="@tariffVal" required />
+                                            <button type="submit" class="btn btn-sm btn-info text-dark" title="Сохранить новый тариф">
+                                                <i class="fas fa-save"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+
+                                    <td>
+                                        <div class="d-flex gap-2">
+                                            <form asp-action="ToggleVisibility" method="post">
+                                                <input type="hidden" name="carId" value="@car.Id" />
+                                                <button class="btn btn-sm btn-outline-light">
+                                                    <i class="fas @(car.Status == "service" ? "fa-eye" : "fa-eye-slash")"></i>
+                                                </button>
+                                            </form>
+                                            <form asp-action="RefuelCar" method="post">
+                                                <input type="hidden" name="carId" value="@car.Id" />
+                                                <button class="btn btn-sm btn-success">
+                                                    <i class="fas fa-gas-pump"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Вкладка: ПРОМОКОДЫ -->
+            <div class="tab-pane fade" id="tab-promo">
+                <h2 class="mb-4">Управление промокодами</h2>
+
+                <!-- Форма создания -->
+                <div class="card-custom mb-4">
+                    <h5 class="mb-3 text-info">Создать новый промокод</h5>
+                    <form asp-action="CreatePromo" method="post" class="row g-3">
+                        <div class="col-md-5">
+                            <input name="code" class="form-control bg-dark text-white border-secondary" placeholder="КОД (например: VIP777)" required>
+                        </div>
+                        <div class="col-md-4">
+                            <input name="amount" type="number" step="0.01" class="form-control bg-dark text-white border-secondary" placeholder="Сумма бонуса (BYN)" required>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-info w-100 fw-bold">СОЗДАТЬ</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Таблица списка (ЭТОГО У ТЕБЯ НЕ ХВАТАЛО) -->
+                <div class="card-custom">
+                    <h5 class="mb-3 text-muted">Список активных кодов</h5>
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Текст кода</th>
+                                <th>Сумма начисления</th>
+                                <th>Статус</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in Model.PromoCodes)
+                            {
+                                <tr>
+                                    <td class="fw-bold text-info">@p.Code</td>
+                                    <td class="text-success">+ @p.BonusAmount.ToString("N2") BYN</td>
+                                    <td>
+                                        @if (p.IsActive)
+                                        {
+                                            <span class="badge bg-success text-dark">АКТИВЕН</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">ВЫКЛЮЧЕН</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                            @if (!Model.PromoCodes.Any())
+                            {
+                                <tr><td colspan="3" class="text-center text-muted">Промокодов пока нет</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Вкладка: СТАТИСТИКА -->
+            <!-- Вкладка: СТАТИСТИКА -->
+            <div class="tab-pane fade" id="tab-stats">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2 class="m-0">История поездок</h2>
+                    <!-- КНОПКА ЭКСПОРТА В WORD -->
+                    <a href="/Admin/ExportRidesToWord" class="btn btn-info text-dark fw-bold px-4 py-2" style="border-radius: 12px;">
+                        <i class="fas fa-file-word me-2"></i> Экспорт в Word
+                    </a>
+                </div>
+                <div class="card-custom">
+                    <table class="table">
+                        <thead><tr><th>Пользователь</th><th>Авто</th><th>Сумма</th><th>Фото</th></tr></thead>
+                        <tbody>
+                            @foreach (var s in Model.RecentSessions)
+                            {
+                                <tr>
+                                    <td>@s.User.FullName</td>
+                                    <td>@s.Car.Model</td>
+                                    <td class="text-success fw-bold">@s.TotalCost.ToString("N2")</td>
+                                    <td>
+                                        @if (!string.IsNullOrEmpty(s.PhotoPath))
+                                        {
+                                            <a href="@s.PhotoPath" target="_blank" class="btn btn-sm btn-info">СМОТРЕТЬ</a>
+                                        }
+                                        else
+                                        {
+
+                                            <span class="text-muted small">Нет фото</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛКА ДОБАВЛЕНИЯ АВТО -->
+    <div class="modal fade" id="addCarModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark text-white border-secondary" style="border-radius: 25px;">
+                <div class="modal-header border-secondary">
+                    <h5 class="modal-title fw-bold text-info">Добавить автомобиль</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <form asp-action="AddCar" method="post">
+                    <div class="modal-body p-4">
+                        <div class="mb-3"><label class="small text-muted">Модель</label><input name="Model" class="form-control bg-transparent text-white border-secondary" required></div>
+                        <div class="mb-3">
+                            <label class="small text-muted">Регистрационный номер (гос. номер)</label>
+                            <input name="LicensePlate"
+                                   class="form-control bg-transparent text-white border-secondary"
+                                   placeholder="например: 7777 AB-7"
+                                   required />
+                        </div>
+                        <div class="row">
+                            <div class="col"><label class="small text-muted">Широта</label><input name="Lat" id="newCarLat" type="number" step="0.000001" class="form-control bg-transparent text-white border-secondary" required></div>
+                            <div class="col"><label class="small text-muted">Долгота</label><input name="Lng" id="newCarLng" type="number" step="0.000001" class="form-control bg-transparent text-white border-secondary" required></div>
+                        </div>
+                        <div class="mt-3"><label class="small text-muted">Тариф</label><input name="TariffPerMin" type="number" step="0.01" class="form-control bg-transparent text-white border-secondary" value="0.45"></div>
+                    </div>
+                    <div class="modal-footer border-0"><button class="btn btn-info w-100 fw-bold py-3" style="border-radius: 15px;">СОХРАНИТЬ В БАЗУ</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- СКРИПТЫ ВНУТРИ BODY -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            // Инициализация карты
+                    // Инициализация карты
+        var adminMap = L.map('adminMap').setView([53.9006, 27.5590], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(adminMap);
+
+            // Машины из базы
+            var carsData = @Html.Raw(Json.Serialize(Model.Cars));
+            carsData.forEach(function(car) {
+                var color = car.status === 'free' ? '#10b981' : '#ef4444';
+                L.circleMarker([car.lat, car.lng], { radius: 6, color: color, fillOpacity: 0.8 }).addTo(adminMap);
+            });
+
+            // Обработка клика
+            var tempMarker = null;
+            var modalEl = document.getElementById('addCarModal');
+            var bootstrapModal = new bootstrap.Modal(modalEl);
+
+            adminMap.on('click', function(e) {
+                if (tempMarker) adminMap.removeLayer(tempMarker);
+                tempMarker = L.marker(e.latlng).addTo(adminMap);
+
+                document.getElementById('newCarLat').value = e.latlng.lat.toFixed(6);
+                document.getElementById('newCarLng').value = e.latlng.lng.toFixed(6);
+
+                // Открываем модалку
+                bootstrapModal.show();
+            });
+
+            // Исправление бага Leaflet при переключении вкладок
+            var fleetTabTrigger = document.querySelector('[data-bs-target="#tab-fleet"]');
+            fleetTabTrigger.addEventListener('shown.bs.tab', function () {
+                adminMap.invalidateSize();
+            });
+        });
+    </script>
+</body>
+</html>

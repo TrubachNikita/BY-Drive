@@ -1,0 +1,101 @@
+﻿@model CarsharingWeb.Models.ServiceRecord
+@{
+    Layout = null;
+    var car = (CarsharingWeb.Models.Car)ViewBag.Car;
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Ремонт | @car.Model</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .form-card {
+            background: #1e293b;
+            padding: 40px;
+            border-radius: 30px;
+            border: 1px solid #334155;
+            width: 100%;
+            max-width: 550px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .form-control, .form-select {
+            background: #0f172a !important;
+            border: 1px solid #334155 !important;
+            color: #f8fafc !important;
+            border-radius: 12px;
+            padding: 12px;
+        }
+
+            .form-control:focus, .form-select:focus {
+                border-color: #f59e0b !important;
+                box-shadow: none;
+            }
+    </style>
+</head>
+<body>
+
+    <div class="form-card">
+        <div class="text-center mb-4">
+            <h2 class="fw-bold text-white">ОТЧЕТ <span class="text-warning">ТО / РЕМОНТА</span></h2>
+            <p style="color: #cbd5e1">Автомобиль: <b class="text-warning">@car.Model (@car.LicensePlate)</b></p>
+        </div>
+
+        <form asp-action="SaveRecord" method="post">
+            <input type="hidden" name="CarId" value="@car.Id" />
+
+            <!-- ФУНКЦИОНАЛ: Внесение записей в «Электронную сервисную книжку»: выбор типа ТО/Ремонт -->
+            <div class="mb-3">
+                <label class="small text-warning fw-bold mb-1">ТИП ОБСЛУЖИВАНИЯ</label>
+                <select name="recordType" class="form-select" required>
+                    <option value="Ремонт">Ремонт (устранение неисправностей)</option>
+                    <option value="Плановое ТО">Плановое ТО (плановое обслуживание)</option>
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="small text-warning fw-bold mb-1">ОПИСАНИЕ РАБОТ</label>
+                <textarea name="WorkDescription" class="form-control" rows="3" placeholder="Что было сделано..." required></textarea>
+            </div>
+
+            <div class="mb-3">
+                <label class="small text-warning fw-bold mb-1">ИСПОЛЬЗОВАННЫЕ ЗАПЧАСТИ</label>
+                <input name="ReplacedParts" class="form-control" placeholder="Например: Масло, масляный фильтр, тормозные колодки">
+            </div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-6">
+                    <label class="small text-warning fw-bold mb-1">ТЕКУЩИЙ ПРОБЕГ</label>
+                    <div class="input-group">
+                        <input name="Mileage" type="number" class="form-control" required>
+                        <span class="input-group-text bg-dark text-white border-secondary">КМ</span>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <label class="small text-warning fw-bold mb-1">СТОИМОСТЬ РАБОТ</label>
+                    <div class="input-group">
+                        <input name="Cost" type="number" step="0.01" class="form-control" required>
+                        <span class="input-group-text bg-dark text-white border-secondary">BYN</span>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-warning w-100 py-3 fw-bold shadow text-dark">ВНЕСТИ В СЕРВИСНУЮ КНИГУ</button>
+            <a href="/Mechanic" class="btn btn-link w-100 text-muted mt-2 text-decoration-none">Отмена</a>
+        </form>
+    </div>
+
+</body>
+</html>

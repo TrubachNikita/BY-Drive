@@ -1,0 +1,455 @@
+﻿@using Microsoft.AspNetCore.Http
+@inject IHttpContextAccessor HttpContextAccessor
+@inject CarsharingWeb.Data.AppDbContext _db
+@{
+    var session = HttpContextAccessor.HttpContext?.Session;
+    var userId = session?.GetInt32("UserId");
+    var userBalance = userId != null ? _db.Users.Find(userId)?.Balance : 0;
+    var jsBalance = userBalance?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) ?? "0.00";
+    var userRole = session?.GetString("UserRole") ?? "guest";
+    var userName = session?.GetString("UserName") ?? "Гость";
+}
+
+<link href="https://fonts.googleapis.com/css2?family=Syncopate:wght@700&family=Manrope:wght@300;500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+<style>
+    :root {
+        --primary: #00f2ff;
+        --bg: #0f172a;
+        --glass: rgba(30, 41, 59, 0.7);
+    }
+
+    body, html {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        overflow: hidden;
+        font-family: 'Manrope', sans-serif;
+        background: #000;
+    }
+
+    #map {
+        height: 100vh;
+        width: 100vw;
+        z-index: 1;
+    }
+
+    .menu-trigger {
+        position: fixed;
+        top: 20px;
+        left: 20px;
+        z-index: 2000;
+        width: 50px;
+        height: 50px;
+        background: var(--glass);
+        backdrop-filter: blur(10px);
+        border-radius: 15px;
+        border: 1px solid rgba(255,255,255,0.1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        cursor: pointer;
+    }
+
+    #sidebar {
+        position: fixed;
+        top: 0;
+        left: -300px;
+        width: 280px;
+        height: 100%;
+        background: var(--bg);
+        z-index: 2500;
+        padding: 40px 20px;
+        transition: 0.5s;
+        box-shadow: 20px 0 50px rgba(0,0,0,0.5);
+    }
+
+        #sidebar.active {
+            left: 0;
+        }
+
+    .sidebar-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.5);
+        z-index: 2400;
+        display: none;
+        backdrop-filter: blur(5px);
+    }
+
+    .user-profile {
+        text-align: center;
+        margin-bottom: 40px;
+    }
+
+    .avatar {
+        width: 60px;
+        height: 60px;
+        background: var(--primary);
+        border-radius: 20px;
+        margin: 0 auto 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 24px;
+        color: black;
+    }
+
+    #bottom-panel {
+        position: fixed;
+        bottom: -100%;
+        left: 0;
+        width: 100%;
+        z-index: 1500;
+        background: rgba(15, 23, 42, 0.95);
+        backdrop-filter: blur(20px);
+        border-radius: 40px 40px 0 0;
+        padding: 30px;
+        transition: 0.5s;
+    }
+
+        #bottom-panel.active {
+            bottom: 0;
+        }
+
+    .btn-futur {
+        width: 100%;
+        padding: 18px;
+        border-radius: 18px;
+        border: none;
+        font-weight: 800;
+        text-transform: uppercase;
+        margin-top: 10px;
+        transition: 0.3s;
+    }
+
+    .btn-info {
+        background: #00f2ff;
+        color: #000;
+    }
+
+    /* Кнопка геолокации */
+    .location-btn {
+        position: fixed;
+        bottom: 120px;
+        right: 20px;
+        width: 55px;
+        height: 55px;
+        background: var(--glass);
+        backdrop-filter: blur(10px);
+        border-radius: 50%;
+        border: 1px solid rgba(255,255,255,0.1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--primary);
+        font-size: 20px;
+        cursor: pointer;
+        z-index: 1000;
+        transition: 0.3s;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+
+        .location-btn:active {
+            transform: scale(0.9);
+            background: var(--primary);
+            color: black;
+        }
+
+    /* Пульсирующая точка пользователя */
+    /* Пульсирующая точка пользователя */
+    /* Стиль для круга геолокации */
+    .user-point {
+        fill: #00f2ff;
+        fill-opacity: 1;
+        stroke: white;
+        stroke-width: 2.5;
+        filter: drop-shadow(0 0 10px #00f2ff);
+    }
+
+    @@keyframes pulse-user {
+        0% {
+            box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7);
+        }
+
+        70% {
+            box-shadow: 0 0 0 15px rgba(56, 189, 248, 0);
+        }
+
+        100% {
+            box-shadow: 0 0 0 0 rgba(56, 189, 248, 0);
+        }
+    }
+</style>
+
+<div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+<div id="sidebar">
+    <div class="user-profile text-center mb-4">
+        <div class="avatar mx-auto mb-2"><i class="fas fa-user-astronaut"></i></div>
+        <h4 class="text-white fw-bold mb-0">@userName</h4>
+        <small class="text-info opacity-75">@userRole.ToUpper()</small>
+    </div>
+    <nav class="mt-4">
+        @if (userRole == "client")
+        {
+            <a href="/Home/History" class="menu-link text-white d-flex align-items-center p-3 text-decoration-none mb-2" style="background: rgba(255,255,255,0.03); border-radius: 15px;">
+                <i class="fas fa-history me-3 text-primary"></i><span>История поездок</span>
+            </a>
+            <a href="/Home/Wallet" class="menu-link text-white d-flex align-items-center p-3 text-decoration-none mb-2" style="background: rgba(255,255,255,0.03); border-radius: 15px;">
+                <i class="fas fa-wallet me-3 text-success"></i><span>Мой кошелек</span>
+            </a>
+        }
+        @if (userRole == "admin")
+        {
+            <a href="/Admin" class="menu-link d-flex align-items-center p-3 text-decoration-none mb-2" style="color: #00f2ff; font-weight: bold; background: rgba(0,242,255,0.1); border-radius: 15px; border: 1px solid rgba(0,242,255,0.2);">
+                <i class="fas fa-user-shield me-3"></i><span>ПАНЕЛЬ УПРАВЛЕНИЯ</span>
+            </a>
+        }
+        <hr class="text-white-50 my-4">
+        <a href="/Account/Logout" class="menu-link text-danger d-flex align-items-center p-3 text-decoration-none mt-5">
+            <i class="fas fa-sign-out-alt me-3"></i><span>Выйти</span>
+        </a>
+    </nav>
+</div>
+
+<div class="menu-trigger" onclick="toggleSidebar()"><i class="fas fa-bars"></i></div>
+
+<div id="map"></div>
+<div class="location-btn" onclick="locateUser()"><i class="fas fa-location-arrow"></i></div>
+
+<div id="bottom-panel">
+    <div id="panel-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 id="carModel" class="text-white fw-bold m-0" style="font-family:'Syncopate'">АВТО</h2>
+                <!-- Стилизованный блок под гос. номер -->
+                <span id="carPlate" class="badge bg-light text-dark mt-2 px-2 py-1 fw-bold border border-secondary"
+                      style="letter-spacing: 1px; border-radius: 6px; font-size: 13px; font-family: sans-serif;">
+                    0000 AA-0
+                </span>
+            </div>
+            <div class="text-end text-primary fw-bold"><span id="carTariff">0.45</span> BYN/мин</div>
+        </div>
+
+        @if (userRole == "admin")
+        {
+            <div class="text-center p-3 border border-info border-opacity-25 rounded-4" style="background: rgba(0,242,255,0.05);">
+                <i class="fas fa-user-shield fa-3x text-info mb-3"></i>
+                <h5 class="text-white fw-bold">РЕЖИМ АДМИНИСТРАТОРА</h5>
+                <a href="/Admin" class="btn btn-info w-100 fw-bold py-3 mt-2" style="border-radius:15px;">В ПАНЕЛЬ УПРАВЛЕНИЯ</a>
+            </div>
+        }
+        else
+        {
+            <div id="section-free">
+                @if (_db.Users.Find(userId)?.IsVerified == true)
+                {
+                    <button class="btn-futur btn-info" onclick="sendAction('book')">Забронировать</button>
+                }
+                else
+                {
+                    <div class="p-3 border border-warning border-opacity-25 rounded-4 text-center" style="background: rgba(255,193,7,0.05);">
+                        <i class="fas fa-user-clock text-warning mb-2 fa-2x"></i>
+                        <p class="text-white small m-0">Функция будет доступна после проверки документов.</p>
+                    </div>
+                }
+            </div>
+            <div id="section-booked" style="display:none" class="text-center">
+                <h1 id="bTimer" class="text-info fw-bold display-4">20:00</h1>
+                <button class="btn-futur btn-light" onclick="sendAction('start')">Открыть двери</button>
+            </div>
+            <div id="section-rent" style="display:none" class="text-center">
+                <h1 id="rTime" class="text-white fw-bold display-4">00:00</h1>
+                <div id="rCost" class="h3 text-success mb-4">0.00 BYN</div>
+                <button class="btn-futur btn-danger" onclick="sendAction('finish')">Завершить</button>
+            </div>
+        }
+    </div>
+</div>
+
+<div id="photo-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); z-index:3000; align-items:center; justify-content:center;">
+    <div class="text-center p-4" style="background:#1e293b; border-radius:30px; width:90%; max-width:400px; border:1px solid rgba(255,255,255,0.1);">
+        <i class="fas fa-camera fa-4x text-info mb-4"></i>
+        <h3 class="text-white fw-bold">Фотоотчет</h3>
+        <div class="p-4 mb-4" id="upload-box" onclick="document.getElementById('fileInput').click()" style="border:2px dashed #334155; border-radius:20px; color:#94a3b8; cursor:pointer;">
+            <i class="fas fa-plus mb-2"></i><br><span id="fileName">Прикрепить фото</span>
+        </div>
+        <input type="file" id="fileInput" hidden accept="image/*" onchange="updateFileName()">
+        <button class="btn-futur btn-info" onclick="finalFinishAction()">ОТПРАВИТЬ И ЗАВЕРШИТЬ</button>
+    </div>
+</div>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    let map, currentCar, bookingInt, rentInt, userMarker = null;
+    let userBalance = parseFloat("@jsBalance");
+
+    function toggleSidebar() { document.getElementById('sidebar').classList.toggle('active'); }
+
+    // Основная функция запуска
+    document.addEventListener("DOMContentLoaded", () => {
+        console.log("Приложение запущено...");
+
+        // 1. Инициализация карты
+            // 1. Инициализация карты
+    map = L.map('map', { zoomControl: false }).setView([53.9006, 27.5590], 13);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+        // 2. Настройка событий геолокации (ТЕПЕРЬ ВНУТРИ, ГДЕ MAP ОПРЕДЕЛЕНА)
+        map.on('locationfound', function(e) {
+            console.log("Точка найдена! Рисую маркер...", e.latlng);
+
+            if (userMarker) {
+                userMarker.setLatLng(e.latlng);
+            } else {
+                // Рисуем яркий круг, который точно не исчезнет
+                userMarker = L.circleMarker(e.latlng, {
+                    radius: 10,
+                    color: 'white',
+                    fillColor: '#00f2ff',
+                    fillOpacity: 1,
+                    weight: 3,
+                    zIndexOffset: 10000 // Всегда сверху
+                }).addTo(map);
+
+                userMarker.bindPopup("Вы здесь").openPopup();
+            }
+        });
+
+        map.on('locationerror', function(e) {
+            console.warn("Ошибка GPS: " + e.message);
+        });
+
+        // 3. Запуск загрузки машин
+        loadCars();
+        setInterval(loadCars, 20000);
+
+        // 4. Поиск пользователя через 1 сек
+        setTimeout(locateUser, 1000);
+    });
+
+    function locateUser() {
+        if (map) {
+            console.log("Запрос координат у браузера...");
+            map.locate({ setView: true, maxZoom: 16 });
+        }
+    }
+
+    function loadCars() {
+        fetch('/Home/GetCars').then(r => r.json()).then(cars => {
+            // Удаляем только старые машинки, не трогаем userMarker
+            map.eachLayer(l => {
+                if (l instanceof L.Marker || (l instanceof L.CircleMarker && l !== userMarker)) {
+                    map.removeLayer(l);
+                }
+            });
+
+            let myId = "@userId" || "0";
+            cars.forEach(car => {
+                let color = car.status === 'free' ? '#00f2ff' : (car.currentUserId == myId ? '#7000ff' : '#ff3d00');
+                let opacity = (car.status !== 'free' && car.currentUserId != myId) ? 0.4 : 1;
+
+                let icon = L.divIcon({
+                    html: `<div style="background:${color}; width:28px; height:28px; border-radius:50%; border:2px solid white; display:flex; align-items:center; justify-content:center; color:white; font-size:10px; box-shadow:0 0 10px rgba(0,0,0,0.5); opacity:${opacity}">🚗</div>`,
+                    className: '',
+                    iconSize: [28, 28]
+                });
+
+                L.marker([car.lat, car.lng], { icon: icon }).addTo(map).on('click', (e) => {
+                    L.DomEvent.stopPropagation(e);
+                    if (car.status !== 'free' && car.currentUserId != myId) return alert("Машина занята");
+                    openPanel(car);
+                });
+            });
+        });
+    }
+
+    // Остальные функции (openPanel, updateUI, sendAction и т.д.)
+        function openPanel(car) {
+        currentCar = car;
+        document.getElementById('carModel').innerText = car.model;
+
+        // Записываем регистрационный номер (проверяем camelCase и PascalCase свойства)
+        const plateNumber = car.licensePlate || car.LicensePlate || "Без номера";
+        document.getElementById('carPlate').innerText = plateNumber;
+
+        document.getElementById('carTariff').innerText = car.tariffPerMin.toFixed(2);
+        document.getElementById('bottom-panel').classList.add('active');
+        if ("@userRole" !== "admin") executeAction('check_status');
+    }
+
+    function updateUI(status, elapsed = 0) {
+        document.getElementById('section-free').style.display = status === 'free' ? 'block' : 'none';
+        document.getElementById('section-booked').style.display = status === 'booked' ? 'block' : 'none';
+        document.getElementById('section-rent').style.display = status === 'in_rent' ? 'block' : 'none';
+        clearInterval(bookingInt); clearInterval(rentInt);
+        if(status === 'booked') startBookingTimer();
+        if(status === 'in_rent') startRentLogic(elapsed);
+    }
+
+    function startBookingTimer() {
+        let t = 1200;
+        bookingInt = setInterval(() => {
+            t--;
+            if(t <= 0) { executeAction('cancel'); clearInterval(bookingInt); }
+            document.getElementById('bTimer').innerText = Math.floor(t/60) + ":" + (t%60).toString().padStart(2, '0');
+        }, 1000);
+    }
+
+    function startRentLogic(startSec = 0) {
+        let s = startSec;
+        rentInt = setInterval(() => {
+            s++;
+            let cost = Math.ceil(s / 60) * currentCar.tariffPerMin;
+            document.getElementById('rTime').innerText = Math.floor(s/60).toString().padStart(2,'0') + ":" + (s%60).toString().padStart(2,'0');
+            document.getElementById('rCost').innerText = cost.toFixed(2) + " BYN";
+            if (cost >= userBalance) { clearInterval(rentInt); document.getElementById('photo-modal').style.display = 'flex'; }
+        }, 1000);
+    }
+
+    function sendAction(action) {
+        if (action === 'finish') document.getElementById('photo-modal').style.display = 'flex';
+        else executeAction(action);
+    }
+
+    function finalFinishAction() {
+        const file = document.getElementById('fileInput').files[0];
+        if(!file) return alert("Прикрепите фото!");
+        executeAction('finish', file);
+    }
+
+    function executeAction(action, file = null) {
+        let pos = map.getCenter();
+        let fd = new FormData();
+        fd.append("carId", currentCar.id);
+        fd.append("actionType", action);
+        fd.append("lat", pos.lat);
+        fd.append("lng", pos.lng);
+        if(file) fd.append("photo", file);
+
+        fetch('/Home/CarAction', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if(res.success) {
+                if(action === 'finish') location.reload();
+                else updateUI(res.newStatus, res.elapsed);
+            } else alert(res.message);
+        });
+    }
+
+    function updateFileName() {
+        const input = document.getElementById('fileInput');
+        document.getElementById('fileName').innerText = input.files[0] ? input.files[0].name : "Прикрепить фото";
+    }
+</script>

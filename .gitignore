@@ -1,0 +1,18 @@
+## Временные файлы компиляции .NET
+bin/
+obj/
+/AppData/
+/logs/
+
+## Настройки среды разработки Visual Studio и VS Code
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## Локальные базы данных и загрузки пользователей
+*.db
+wwwroot/uploads/*
+!wwwroot/uploads/.gitkeep

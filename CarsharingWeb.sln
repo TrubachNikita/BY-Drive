@@ -1,0 +1,31 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36915.13
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CarsharingWeb", "CarsharingWeb\CarsharingWeb.csproj", "{20CB47B9-B854-48C0-8F6B-17FC88C4A34D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CarsharingWeb.Tests", "CarsharingWeb.Tests\CarsharingWeb.Tests.csproj", "{76BF7DEA-A456-485F-A067-0A3C209438F1}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{20CB47B9-B854-48C0-8F6B-17FC88C4A34D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{20CB47B9-B854-48C0-8F6B-17FC88C4A34D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{20CB47B9-B854-48C0-8F6B-17FC88C4A34D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{20CB47B9-B854-48C0-8F6B-17FC88C4A34D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{76BF7DEA-A456-485F-A067-0A3C209438F1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{76BF7DEA-A456-485F-A067-0A3C209438F1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{76BF7DEA-A456-485F-A067-0A3C209438F1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{76BF7DEA-A456-485F-A067-0A3C209438F1}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {228902E9-8CB6-4DEF-A0D2-9E78F9886E7D}
+	EndGlobalSection
+EndGlobal

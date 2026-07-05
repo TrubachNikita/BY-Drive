@@ -1,0 +1,104 @@
+﻿@model CarsharingWeb.Models.User
+<style>
+    body {
+        background: #0f172a;
+        color: white;
+        font-family: 'Manrope';
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+    }
+
+    .auth-card {
+        background: rgba(255,255,255,0.05);
+        padding: 40px;
+        border-radius: 30px;
+        width: 400px;
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    input {
+        width: 100%;
+        padding: 15px;
+        margin-bottom: 15px;
+        border-radius: 15px;
+        border: none;
+        background: rgba(255,255,255,0.1);
+        color: white;
+    }
+
+    .btn-auth {
+        width: 100%;
+        padding: 15px;
+        border-radius: 15px;
+        border: none;
+        background: #00f2ff;
+        color: black;
+        font-weight: 800;
+    }
+
+    .v-error {
+        color: #ff5555;
+        font-size: 12px;
+        display: block;
+        margin-top: -15px;
+        margin-bottom: 10px;
+        padding-left: 10px;
+    }
+
+    .input-group-custom {
+        margin-bottom: 20px;
+    }
+</style>
+
+<div class="auth-card">
+    <h2 class="text-center mb-4">РЕГИСТРАЦИЯ</h2>
+    <form asp-action="Register" method="post">
+
+        <div class="input-group-custom">
+            <input asp-for="FullName" placeholder="ФИО" />
+            <span asp-validation-for="FullName" class="v-error"></span>
+        </div>
+
+        <div class="input-group-custom">
+            <input asp-for="Email" type="email" placeholder="Электронная почта" />
+            <span asp-validation-for="Email" class="v-error"></span>
+        </div>
+
+        <div class="input-group-custom">
+            <input asp-for="Password" type="password" placeholder="Пароль (мин. 6 знаков)" />
+            <span asp-validation-for="Password" class="v-error"></span>
+        </div>
+
+        <div class="input-group-custom">
+            <input asp-for="DriverLicense" placeholder="Номер ВУ" />
+            <span asp-validation-for="DriverLicense" class="v-error"></span>
+        </div>
+
+        <div class="input-group-custom">
+            <input asp-for="BankCard" placeholder="Номер карты (16 цифр)" />
+            <span asp-validation-for="BankCard" class="v-error"></span>
+        </div>
+
+        <button class="btn-auth">СОЗДАТЬ АККАУНТ</button>
+    </form>
+    <a href="/Account/Login" class="d-block text-center mt-3 text-info">Уже есть аккаунт? Войти</a>
+</div>
+
+<!-- Подключаем скрипты валидации (без перезагрузки страницы) -->
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // Автоматически ставит пробел после второй буквы в поле ВУ
+        document.querySelector('[name="DriverLicense"]').addEventListener('input', function (e) {
+            let val = e.target.value.toUpperCase().replace(/\s/g, '');
+            if (val.length > 2) {
+                e.target.value = val.slice(0, 2) + " " + val.slice(2, 8);
+            } else {
+                e.target.value = val;
+            }
+        });
+    </script>
+}

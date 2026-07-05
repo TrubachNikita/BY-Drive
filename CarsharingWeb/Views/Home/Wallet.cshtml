@@ -1,0 +1,113 @@
+﻿@model CarsharingWeb.Models.User
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Кошелек | BY-Drive</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background: #0f172a;
+            color: white;
+            font-family: sans-serif;
+            padding: 20px;
+        }
+
+        .balance-card {
+            background: linear-gradient(135deg, #00f2ff 0%, #7000ff 100%);
+            border-radius: 30px;
+            padding: 40px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            margin-bottom: 30px;
+        }
+
+        .btn-amount {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+            padding: 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            transition: 0.3s;
+            width: 100%;
+            margin-bottom: 15px;
+        }
+
+            .btn-amount:hover {
+                background: #00f2ff;
+                color: black;
+            }
+
+        .back-link {
+            color: #94a3b8;
+            text-decoration: none;
+            display: block;
+            margin-bottom: 20px;
+        }
+
+        /* Дополнительный контраст для подписей */
+        .text-readable-muted {
+            color: #cbd5e1 !important;
+        }
+    </style>
+</head>
+<body>
+    <a href="/" class="back-link"><i class="fas fa-arrow-left me-2"></i> Вернуться на карту</a>
+
+    <div class="balance-card">
+        <small class="text-white-50 text-uppercase" style="letter-spacing: 1px;">Текущий баланс</small>
+        <h1 class="display-3 fw-bold">@Model.Balance.ToString("N2")</h1>
+        <span class="fw-bold">BYN</span>
+    </div>
+
+    <h5 class="mb-4 fw-bold text-white">Пополнить баланс</h5>
+    <div class="row g-3">
+        <div class="col-4">
+            <form asp-action="TopUp" method="post"><input type="hidden" name="amount" value="10"><button class="btn-amount">10 BYN</button></form>
+        </div>
+        <div class="col-4">
+            <form asp-action="TopUp" method="post"><input type="hidden" name="amount" value="20"><button class="btn-amount">20 BYN</button></form>
+        </div>
+        <div class="col-4">
+            <form asp-action="TopUp" method="post"><input type="hidden" name="amount" value="50"><button class="btn-amount">50 BYN</button></form>
+        </div>
+    </div>
+
+    <div class="mt-4 p-4 rounded-4" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);">
+        <h6 class="fw-bold mb-3 text-white">ЕСТЬ ПРОМОКОД?</h6>
+        <div class="input-group">
+            <input type="text" id="promoInput" class="form-control bg-dark text-white border-secondary" placeholder="Введите код">
+            <button class="btn btn-info fw-bold" onclick="activatePromo()">АКТИВИРОВАТЬ</button>
+        </div>
+    </div>
+
+    <div class="mt-4 p-4 rounded-4" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1);">
+        <!-- Заменен класс text-muted на text-readable-muted для лучшей видимости -->
+        <small class="text-readable-muted d-block mb-3" style="letter-spacing: 1px; font-weight: 600;">ПРИВЯЗАННАЯ КАРТА</small>
+        <div class="d-flex justify-content-between">
+            <span class="text-white"><i class="fab fa-cc-visa me-2 text-info"></i> **** @Model.BankCard.Substring(Model.BankCard.Length - 4)</span>
+        </div>
+    </div>
+
+    <script>
+        function activatePromo() {
+            let code = document.getElementById('promoInput').value;
+            if(!code) return;
+
+            fetch('/Home/ApplyPromo', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'code=' + code
+            }).then(r => r.json()).then(res => {
+                alert(res.message);
+                if(res.success) location.reload();
+            });
+        }
+    </script>
+</body>
+</html>
